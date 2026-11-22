@@ -44,7 +44,7 @@ export const ShipmentsPanel: React.FC<{
 
     const sorted = [...purchases].sort((a, b) => a.purchase_date.localeCompare(b.purchase_date) || (a.created_at || '').localeCompare(b.created_at || ''));
     const recorded = new Map<string, number>();
-    sorted.forEach(p => (p.items || []).forEach(i => recorded.set(i.product_id, (recorded.get(i.product_id) || 0) + i.quantity)));
+    sorted.forEach(p => (p.items || []).forEach(i => { if (i.product_id) recorded.set(i.product_id, (recorded.get(i.product_id) || 0) + i.quantity); }));
 
     // per product: stock that predates recorded purchases (loaded by bulk upload) is consumed first
     const result = new Map<string, Ship>();
@@ -53,7 +53,7 @@ export const ShipmentsPanel: React.FC<{
       result.set(p.id, { p, cost: Number(p.total_cost) + Number(p.extra_costs || 0), units: items.reduce((s, i) => s + i.quantity, 0), sold: 0, left: 0, revenue: 0, soldCost: 0, lines: [], tracked: items.length > 0 });
     });
 
-    const productIds = new Set<string>(); sorted.forEach(p => (p.items || []).forEach(i => productIds.add(i.product_id)));
+    const productIds = new Set<string>(); sorted.forEach(p => (p.items || []).forEach(i => { if (i.product_id) productIds.add(i.product_id); }));
     productIds.forEach(pid => {
       const queue = (sales.get(pid) || []).map(s => ({ ...s }));
       const soldTotal = queue.reduce((s, x) => s + x.qty, 0);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { supabase, formatCurrency, type Product, type Purchase, type Supplier } from '../../lib/supabase';
-import { PARTNERS, IMPORT_CATEGORY, FUND_PAYER, type PurchasePayment } from '../../lib/finance';
+import { PARTNERS, IMPORT_CATEGORY, FUND_PAYER, NOT_LISTED, type PurchasePayment } from '../../lib/finance';
 import { PaidFromSelect } from './finance/PaidFromSelect';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirm } from '../../contexts/ConfirmContext';
@@ -9,7 +9,7 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Input, Select, Textarea, Field } from '../ui/Input';
 
-type Row = { product_id: string; variant_id: string; quantity: string; unit_cost: string };
+type Row = { product_id: string; variant_id: string; item_name?: string; item_colour?: string; quantity: string; unit_cost: string };
 type PayRow = { id?: string; amount: string; date: string; paid_by: string; paid_from: string; method: string };
 type Freight = { id: string; amount: number; paid_by: string | null; paid_from: string | null } | null;
 const keyOf = (r: { product_id: string; variant_id?: string | null }) => `${r.product_id}|${r.variant_id || ''}`;
@@ -37,7 +37,7 @@ export const PurchaseEditorModal: React.FC<{
     if (!purchase) return;
     setReference(purchase.reference || ''); setSupplierId(purchase.supplier_id || ''); setDate(purchase.purchase_date); setNotes(purchase.notes || '');
     setManualTotal(String(purchase.total_cost ?? ''));
-    setRows((purchase.items || []).map((it: any) => ({ product_id: it.product_id, variant_id: it.variant_id || '', quantity: String(it.quantity), unit_cost: String(it.unit_cost) })));
+    setRows((purchase.items || []).map((it: any) => ({ product_id: it.product_id || NOT_LISTED, item_name: it.item_name || '', item_colour: it.item_colour || '', variant_id: it.variant_id || '', quantity: String(it.quantity), unit_cost: String(it.unit_cost) })));
     setPays(payments.filter(x => x.purchase_id === purchase.id).map(x => ({ id: x.id, amount: String(x.amount), date: x.pay_date, paid_by: x.paid_by || '', paid_from: x.paid_from || 'own', method: x.method || 'bank' })));
     const extra = Number((purchase as any).extra_costs || 0);
     setImportCost(extra ? String(extra) : ''); setImportPaidBy(''); setFreight(null);
@@ -66,7 +66,7 @@ export const PurchaseEditorModal: React.FC<{
     if (!clean.length && (purchase.items?.length || 0) > 0 && !(await ask({ message: 'Remove every item from this purchase? Their stock will be taken back out.', danger: true, confirmLabel: 'Remove items' }))) return;
     for (const r of clean) {
       if (!(parseInt(r.quantity, 10) > 0)) return error('Every item needs a quantity above 0.');
-      if ((prodOf(r.product_id)?.variants?.length || 0) > 0 && !r.variant_id) return error(`Choose the colour for ${prodOf(r.product_id)?.name}.`);
+      if (r.product_id === NOT_LISTED && !(r.item_name || '').trim()) return error('Type the name of each item that is not listed yet.');
     }
     for (const p of pays) {
       if (!(Number(p.amount) > 0)) return error('Every payment needs an amount above 0 (or remove the row).');
@@ -76,8 +76,8 @@ export const PurchaseEditorModal: React.FC<{
     if (extra > 0 && !importPaidBy) return error('Choose which partner paid the freight / customs.');
 
     const oldQ = new Map<string, number>(), newQ = new Map<string, number>();
-    for (const it of (purchase.items || []) as any[]) oldQ.set(keyOf(it), (oldQ.get(keyOf(it)) || 0) + it.quantity);
-    for (const r of clean) newQ.set(keyOf(r), (newQ.get(keyOf(r)) || 0) + parseInt(r.quantity, 10));
+    for (const it of (purchase.items || []) as any[]) if (it.product_id) oldQ.set(keyOf(it), (oldQ.get(keyOf(it)) || 0) + it.quantity);
+    for (const r of clean) if (r.product_id !== NOT_LISTED) newQ.set(keyOf(r), (newQ.get(keyOf(r)) || 0) + parseInt(r.quantity, 10));
 
     setSaving(true);
     // check stock first: taking back stock that was already sold would go below zero
@@ -86,6 +86,7 @@ export const PurchaseEditorModal: React.FC<{
       const delta = (newQ.get(k) || 0) - (oldQ.get(k) || 0);
       if (!delta) continue;
       const [pid, vid] = k.split('|');
+      if (!vid && (prodOf(pid)?.variants?.length || 0) > 0) continue;   // coloured product, no colour picked: its stock is the sum of its colours, so nothing to change
       const q = vid ? await supabase.from('product_variants').select('stock_quantity').eq('id', vid).maybeSingle() : await supabase.from('products').select('stock_quantity').eq('id', pid).maybeSingle();
       const cur = (q.data as any)?.stock_quantity ?? 0;
       if (cur + delta < 0) { setSaving(false); return error(`Not enough ${prodOf(pid)?.name || 'stock'} left to take ${-delta} off — some has already been sold or adjusted.`); }
@@ -98,7 +99,7 @@ export const PurchaseEditorModal: React.FC<{
 
     // 2) items + stock
     await supabase.from('purchase_items').delete().eq('purchase_id', purchase.id);
-    const { error: ie } = clean.length === 0 ? { error: null } : await supabase.from('purchase_items').insert(clean.map(r => ({ purchase_id: purchase.id, product_id: r.product_id, variant_id: r.variant_id || null, quantity: parseInt(r.quantity, 10), unit_cost: Number(r.unit_cost) || 0 })));
+    const { error: ie } = clean.length === 0 ? { error: null } : await supabase.from('purchase_items').insert(clean.map(r => ({ purchase_id: purchase.id, product_id: r.product_id === NOT_LISTED ? null : r.product_id, item_name: r.product_id === NOT_LISTED ? (r.item_name || '').trim() : null, item_colour: r.product_id === NOT_LISTED ? (r.item_colour || '').trim() || null : null, variant_id: r.product_id === NOT_LISTED ? null : r.variant_id || null, quantity: parseInt(r.quantity, 10), unit_cost: Number(r.unit_cost) || 0 })));
     if (ie) error('Items could not be saved: ' + ie.message);
     for (const p of plan) {
       if (p.vid) await supabase.from('product_variants').update({ stock_quantity: p.cur + p.delta }).eq('id', p.vid);
@@ -147,17 +148,22 @@ export const PurchaseEditorModal: React.FC<{
         </div>
 
         <div className="space-y-2 sm:overflow-x-auto"><div className="sm:min-w-[520px] space-y-3 sm:space-y-2">
-          <div className="hidden sm:grid grid-cols-[1fr_9rem_5.5rem_7rem_2.25rem] gap-2 text-xs font-extrabold uppercase text-ink-400 px-1"><span>Product</span><span>Colour</span><span>Qty</span><span>Unit cost</span><span /></div>
+          <div className="hidden sm:grid grid-cols-[1fr_9rem_5.5rem_7rem_2.25rem] gap-2 text-xs font-extrabold uppercase text-ink-400 px-1"><span>Product</span><span>Colour (optional)</span><span>Qty</span><span>Unit cost</span><span /></div>
           {rows.map((r, i) => {
             const p = prodOf(r.product_id);
             return (
               <div key={i} className="grid grid-cols-2 sm:grid-cols-[1fr_9rem_5.5rem_7rem_2.25rem] gap-2 rounded-2xl bg-ink-50/60 p-2 sm:bg-transparent sm:p-0">
-                <Select className="col-span-2 sm:col-span-1" aria-label="Product" value={r.product_id} onChange={e => setRow(i, { product_id: e.target.value, variant_id: '' })}>
-                  <option value="">Select…</option>{products.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </Select>
-                {(p?.variants?.length || 0) > 0
-                  ? <Select className="col-span-2 sm:col-span-1" aria-label="Colour" value={r.variant_id} onChange={e => setRow(i, { variant_id: e.target.value })}><option value="">Colour…</option>{p!.variants!.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</Select>
-                  : <span className="hidden sm:block" />}
+                <div className="col-span-2 sm:col-span-1 space-y-1.5">
+                  <Select aria-label="Product" value={r.product_id} onChange={e => setRow(i, { product_id: e.target.value, variant_id: '' })}>
+                    <option value="">Select…</option><option value={NOT_LISTED}>➕ Not listed yet (type its name)</option>{products.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </Select>
+                  {r.product_id === NOT_LISTED && <Input aria-label="Item name" placeholder="What did you buy?" value={r.item_name || ''} onChange={e => setRow(i, { item_name: e.target.value })} />}
+                </div>
+                {r.product_id === NOT_LISTED
+                  ? <Input className="col-span-2 sm:col-span-1" aria-label="Colour (optional)" placeholder="Colour (optional)" value={r.item_colour || ''} onChange={e => setRow(i, { item_colour: e.target.value })} />
+                  : <Select className="col-span-2 sm:col-span-1" aria-label="Colour (optional)" disabled={!(p?.variants?.length)} value={r.variant_id} onChange={e => setRow(i, { variant_id: e.target.value })}>
+                      <option value="">{p?.variants?.length ? 'No colour' : p ? 'No colours set up' : 'Colour (optional)'}</option>{(p?.variants || []).map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                    </Select>}
                 <Input type="number" min={1} aria-label="Quantity" placeholder="Qty" value={r.quantity} onChange={e => setRow(i, { quantity: e.target.value })} />
                 <Input type="number" step="0.01" aria-label="Unit cost" placeholder="Unit cost" value={r.unit_cost} onChange={e => setRow(i, { unit_cost: e.target.value })} />
                 <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Remove item" className="col-span-2 sm:col-span-1 justify-self-end rounded-full p-2 text-red-500 hover:bg-red-50"><Trash2 size={16} /></button>

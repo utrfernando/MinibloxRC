@@ -10,6 +10,8 @@ const LEGACY_STOCK_CATEGORY = 'Stock purchase';
 export const IMPORT_CATEGORY = 'Import & freight';
 /** Picked as "done by" when a cost is paid straight out of the business fund. */
 export const FUND_PAYER = 'Business fund';
+/** Purchase-row choice meaning "bought, but not listed as a product yet". */
+export const NOT_LISTED = '__new';
 export const EXPENSE_CATEGORIES = ['Shipping & delivery', STOCK_CATEGORY, IMPORT_CATEGORY, 'Packaging', 'Advertising', 'Salaries & wages', 'Rent', 'Utilities', 'Platform & payment fees', 'Software & tools', 'Taxes & licences', 'Other'];
 
 /** Categories that count as running costs (everything except stock purchases). */

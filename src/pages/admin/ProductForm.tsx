@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Trash2, Upload, Star, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { optimizeImage, IMAGE_CACHE } from '../../lib/image';
-import { ColoursEditor, type ColourRow } from '../../components/admin/ColoursEditor';
+import { ColoursEditor, newColourRow, type ColourRow } from '../../components/admin/ColoursEditor';
 import { ProductPurchaseHistory } from '../../components/admin/ProductPurchaseHistory';
 import { supabase, type Product, type Category, type Supplier } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -55,7 +56,15 @@ const ProductForm: React.FC<Props> = ({ open, onClose, product, onSaved }) => {
   const [colours, setColours] = useState<ColourRow[]>([]);
   const [origColourIds, setOrigColourIds] = useState<string[]>([]);
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<any>({
+  // "purchase first, list later": items bought but not listed yet, grouped per purchase + item name
+  type Line = { id: string; purchase_id: string; item_name: string; item_colour: string | null; quantity: number; unit_cost: number; purchase: { reference: string | null; supplier_id: string | null; supplier: { name: string } | null } | null };
+  const [sp] = useSearchParams();
+  const [lines, setLines] = useState<Line[]>([]);
+  const [groupKey, setGroupKey] = useState('');
+  const groupOf = (l: Line) => `${l.purchase_id}|${l.item_name.trim().toLowerCase()}`;
+  const groups = Array.from(lines.reduce((m, l) => m.set(groupOf(l), [...(m.get(groupOf(l)) || []), l]), new Map<string, Line[]>()));
+
+  const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm<any>({
     resolver: zodResolver(schema),
     defaultValues: { status: 'draft', stock_quantity: 0, low_stock_threshold: 5, supplier_cost: 0, landed_cost: 0, selling_price: 0 },
   });
@@ -82,6 +91,31 @@ const ProductForm: React.FC<Props> = ({ open, onClose, product, onSaved }) => {
       setColours([]); setOrigColourIds([]);
     }
   }, [open, product, reset]);
+
+  const applyGroup = (key: string, all: Line[] = lines) => {
+    setGroupKey(key);
+    const g = all.filter(l => groupOf(l) === key);
+    if (!g.length) return;
+    const first = g[0];
+    const qty = g.reduce((a, l) => a + l.quantity, 0);
+    setValue('name', first.item_name);
+    setValue('invoice_no', first.purchase?.reference || '');
+    setValue('supplier_id', first.purchase?.supplier_id || '');
+    setValue('supplier_cost', Number(first.unit_cost)); setValue('landed_cost', Number(first.unit_cost));
+    setValue('stock_quantity', qty);
+    if (g.every(l => (l.item_colour || '').trim())) setColours(g.map(l => ({ ...newColourRow(), name: l.item_colour!.trim(), stock_quantity: String(l.quantity) })));
+    else setColours([]);
+  };
+  useEffect(() => {
+    if (!open || product) { setLines([]); setGroupKey(''); return; }
+    supabase.from('purchase_items').select('id,purchase_id,item_name,item_colour,quantity,unit_cost,purchase:purchases(reference,supplier_id,supplier:suppliers(name))').is('product_id', null).then(({ data }) => {
+      const all = ((data || []) as unknown as Line[]).filter(l => l.item_name);
+      setLines(all);
+      const from = sp.get('from'); const hit = from ? all.find(l => l.id === from) : null;
+      if (hit) setTimeout(() => applyGroup(groupOf(hit), all), 0);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, product]);
 
   // load this product's colours when editing
   useEffect(() => {
@@ -163,6 +197,15 @@ const ProductForm: React.FC<Props> = ({ open, onClose, product, onSaved }) => {
       if (ve) error(`Colour "${c.name}" could not be saved: ${ve.message}`);
     }
 
+    // attach the purchase lines this product was listed from (before the invoice number is saved, so nothing is linked twice)
+    if (!product && groupKey) {
+      const { data: vs } = await supabase.from('product_variants').select('id,name').eq('product_id', productId);
+      for (const l of lines.filter(x => groupOf(x) === groupKey)) {
+        const vid = (vs || []).find((v: any) => v.name.trim().toLowerCase() === (l.item_colour || '').trim().toLowerCase())?.id || null;
+        await supabase.from('purchase_items').update({ product_id: productId, variant_id: vid, item_name: null, item_colour: null }).eq('id', l.id);
+      }
+    }
+
     const { error: costErr } = await supabase.from('product_costs').upsert({ product_id: productId, ...costs });
     if (costErr) error('Product saved, but costs failed: ' + costErr.message);
 
@@ -179,6 +222,16 @@ const ProductForm: React.FC<Props> = ({ open, onClose, product, onSaved }) => {
   return (
     <Modal open={open} onClose={onClose} title={product ? 'Edit Product' : 'New Product'} wide>
       <form onSubmit={handleSubmit(save)} className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {!product && groups.length > 0 && (
+          <div className="md:col-span-2 rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50 p-4">
+            <Field label="Listing something you already bought?" hint="Pick it from your purchases: the name, supplier, invoice number, cost and quantity are filled in, and the product is linked to that purchase.">
+              <Select value={groupKey} onChange={e => e.target.value ? applyGroup(e.target.value) : setGroupKey('')}>
+                <option value="">— No, it's a new item —</option>
+                {groups.map(([k, g]) => <option key={k} value={k}>{g[0].item_name}{g.some(l => l.item_colour) ? ` (${g.map(l => l.item_colour || '—').join(', ')})` : ''} · {g.reduce((a, l) => a + l.quantity, 0)} pcs · {g[0].purchase?.reference || 'no invoice no.'}{g[0].purchase?.supplier?.name ? ` · ${g[0].purchase.supplier.name}` : ''}</option>)}
+              </Select>
+            </Field>
+          </div>
+        )}
         <div className="md:col-span-2"><Field label="Product Name" error={errors.name?.message as string}><Input {...register('name')} placeholder="e.g. Mini Builder Sam — Sunset Edition" /></Field></div>
         <Field label="SKU / Item Code"><Input {...register('sku')} /></Field>
         <Field label="Category">

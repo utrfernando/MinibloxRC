@@ -113,10 +113,12 @@ export type Purchase = {
 export type PurchaseItem = {
   id: string;
   purchase_id: string;
-  product_id: string;
+  product_id: string | null;      // null = bought but not listed as a product yet (see item_name)
   quantity: number;
   unit_cost: number;
   variant_id?: string | null;
+  item_name?: string | null;
+  item_colour?: string | null;
 };
 
 export type InventoryTransaction = {

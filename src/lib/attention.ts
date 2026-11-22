@@ -20,7 +20,7 @@ const DEFAULT_EMAIL = 'hello@miniblox.lk';
 export async function loadAttention(currency = 'LKR'): Promise<AttentionItem[]> {
   const money = (n: number) => formatCurrency(n, currency);
   const [purchases, expenses, payments, refunds, orders, orderCosts, products, suppliers, settings, alerts, fundTx, fundExp, fundPay, fundRef, depRc, payRc] = await Promise.all([
-    supabase.from('purchases').select('id,reference,invoice_path,total_cost,amount_paid,supplier:suppliers(name),items:purchase_items(id)'),
+    supabase.from('purchases').select('id,reference,invoice_path,total_cost,amount_paid,supplier:suppliers(name),items:purchase_items(id,product_id,item_name)'),
     supabase.from('expenses').select('id,description,category,paid_by,invoice_path,reference,amount'),
     supabase.from('purchase_payments').select('id,paid_by,reference'),
     supabase.from('order_refunds').select('id,refunded_by'),
@@ -83,6 +83,8 @@ export async function loadAttention(currency = 'LKR'): Promise<AttentionItem[]> 
   push({ key: 'purchase-no-file', level: 'low', count: noFile.length, title: 'Shipments with no invoice file attached', detail: 'Attach the invoice photo or PDF so you can prove each payment.', to: '/admin/inventory/purchases', action: 'Attach in Inventory → Purchases' });
   const noItems = pu.filter(p => !(p.items || []).length);
   push({ key: 'purchase-no-items', level: 'low', count: noItems.length, title: 'Shipments with no item lines', detail: 'Units are not tracked for these, so the Shipments report cannot show what sold from them.', to: '/admin/finance/shipments', action: 'Open Shipments' });
+  const unlisted = pu.flatMap(p => (p.items || []).filter((i: any) => !i.product_id).map((i: any) => i.item_name || 'item'));
+  push({ key: 'purchase-unlisted-items', level: 'medium', count: unlisted.length, title: 'Bought items not listed as products yet', detail: `${names(unlisted)} — open Inventory → Purchases and press "List as product".`, to: '/admin/inventory/purchases', action: 'Open Purchases' });
   const owed = pu.reduce((s, p) => s + Math.max(0, Number(p.total_cost) - Number(p.amount_paid || 0)), 0);
   push({ key: 'owed-suppliers', level: 'medium', count: owed > 0 ? pu.filter(p => Number(p.total_cost) > Number(p.amount_paid || 0)).length : 0, title: `You still owe suppliers ${money(owed)}`, detail: 'Record each payment, and which partner paid, when you pay.', to: '/admin/finance/suppliers', action: 'Open Suppliers' });
 

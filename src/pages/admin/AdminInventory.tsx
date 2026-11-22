@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, ArrowUpFromLine, Package, Truck, Pencil } from 'lucide-react';
 import { PurchaseEditorModal } from '../../components/admin/PurchaseEditorModal';
 import { InvoiceControl } from '../../components/admin/InvoiceControl';
-import { PARTNERS, IMPORT_CATEGORY, FUND_PAYER, type PurchasePayment } from '../../lib/finance';
+import { PARTNERS, IMPORT_CATEGORY, FUND_PAYER, NOT_LISTED, type PurchasePayment } from '../../lib/finance';
 import { PaidFromSelect } from '../../components/admin/finance/PaidFromSelect';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminSub } from '../../lib/adminRoute';
@@ -70,7 +70,7 @@ const AdminInventory: React.FC = () => {
     if (!(await ask({ message: msg, danger: true, confirmLabel: 'Delete purchase' }))) return;
     // stock check first: group lines by product + colour
     const totals = new Map<string, { pid: string; vid: string; qty: number }>();
-    for (const it of items) { const k = `${it.product_id}|${it.variant_id || ''}`; const t = totals.get(k) || { pid: it.product_id, vid: it.variant_id || '', qty: 0 }; t.qty += it.quantity; totals.set(k, t); }
+    for (const it of items) { if (!it.product_id) continue; /* not listed yet: no stock */ if (!it.variant_id && (products.find(p => p.id === it.product_id)?.variants?.length || 0) > 0) continue; /* no colour picked: it never added stock */ const k = `${it.product_id}|${it.variant_id || ''}`; const t = totals.get(k) || { pid: it.product_id, vid: it.variant_id || '', qty: 0 }; t.qty += it.quantity; totals.set(k, t); }
     const plan: { pid: string; vid: string; qty: number; cur: number }[] = [];
     for (const t of totals.values()) {
       const q = t.vid ? await supabase.from('product_variants').select('stock_quantity').eq('id', t.vid).maybeSingle() : await supabase.from('products').select('stock_quantity').eq('id', t.pid).maybeSingle();
@@ -201,6 +201,12 @@ const AdminInventory: React.FC = () => {
               </div>
               <div className="text-sm text-ink-600 space-y-1">
                 {pu.items?.map((it, i) => {
+                  if (!it.product_id) return (
+                    <p key={i} className="flex flex-wrap items-center gap-2">• {it.item_name}{it.item_colour ? ` (${it.item_colour})` : ''} — {it.quantity} × {formatCurrency(it.unit_cost, currency)}
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800">Not listed yet</span>
+                      <button type="button" onClick={() => navigate(`/admin/products/new?from=${it.id}`)} className="rounded-full bg-mint-500 px-3 py-0.5 text-[11px] font-extrabold text-white hover:bg-mint-600">List as product</button>
+                    </p>
+                  );
                   const prod = products.find(p => p.id === it.product_id);
                   const vn = (it as any).variant_id ? prod?.variants?.find(v => v.id === (it as any).variant_id)?.name : null;
                   return <p key={i}>• {prod?.name || 'Product'}{vn ? ` (${vn})` : ''} — {it.quantity} × {formatCurrency(it.unit_cost, currency)}</p>;
@@ -309,7 +315,7 @@ const PurchaseModal: React.FC<{ open: boolean; onClose: () => void; products: Pr
   const [payMethod, setPayMethod] = useState('bank');
   const [importCost, setImportCost] = useState('');
   const [importPaidBy, setImportPaidBy] = useState('');
-  const [rows, setRows] = useState<{ product_id: string; variant_id?: string; quantity: number; unit_cost: number }[]>([{ product_id: '', quantity: 1, unit_cost: 0 }]);
+  const [rows, setRows] = useState<{ product_id: string; variant_id?: string; item_name?: string; item_colour?: string; quantity: number; unit_cost: number }[]>([{ product_id: '', quantity: 1, unit_cost: 0 }]);
   const [saving, setSaving] = useState(false);
 
   const total = rows.reduce((s, r) => s + r.quantity * r.unit_cost, 0);
@@ -317,10 +323,9 @@ const PurchaseModal: React.FC<{ open: boolean; onClose: () => void; products: Pr
   const extra = Math.max(0, Number(importCost) || 0);
 
   const save = async () => {
+    if (rows.some(r => r.product_id === NOT_LISTED && !(r.item_name || '').trim())) { error('Type the name of each item that is not listed yet.'); return; }
     const valid = rows.filter(r => r.product_id && r.quantity > 0);
     if (!valid.length) { error('Add at least one item'); return; }
-    const needColour = valid.find(r => (products.find(p => p.id === r.product_id)?.variants?.length || 0) > 0 && !r.variant_id);
-    if (needColour) { error(`Choose the colour for ${products.find(p => p.id === needColour.product_id)?.name}.`); return; }
     if (!reference.trim()) { error('Enter the supplier invoice / order number — it links this shipment to its payments and products.'); return; }
     if (existingRefs.includes(reference.trim().toLowerCase()) && !(await ask({ message: `A purchase with invoice no. "${reference.trim()}" already exists. Record this one anyway?`, danger: false, confirmLabel: 'Record anyway' }))) return;
     const paid = Math.min(Math.max(0, Number(paidNow) || 0), total);
@@ -333,7 +338,9 @@ const PurchaseModal: React.FC<{ open: boolean; onClose: () => void; products: Pr
       ...(extra > 0 ? { extra_costs: extra } : {}),
     }).select('id').single();
     if (e) { error(e.message); setSaving(false); return; }
-    await supabase.from('purchase_items').insert(valid.map(r => ({ purchase_id: purchase.id, product_id: r.product_id, quantity: r.quantity, unit_cost: r.unit_cost, ...(r.variant_id ? { variant_id: r.variant_id } : {}) })));
+    await supabase.from('purchase_items').insert(valid.map(r => r.product_id === NOT_LISTED
+      ? { purchase_id: purchase.id, product_id: null, item_name: (r.item_name || '').trim(), item_colour: (r.item_colour || '').trim() || null, quantity: r.quantity, unit_cost: r.unit_cost }
+      : { purchase_id: purchase.id, product_id: r.product_id, quantity: r.quantity, unit_cost: r.unit_cost, ...(r.variant_id ? { variant_id: r.variant_id } : {}) }));
 
     // Supplier payment (who paid is kept, so the Partners tab credits them)
     if (paid > 0) {
@@ -357,7 +364,7 @@ const PurchaseModal: React.FC<{ open: boolean; onClose: () => void; products: Pr
     const live = new Map<string, { stock: number; landed: number; supplier: number }>();
     for (const r of valid) {
       const prod = products.find(p => p.id === r.product_id);
-      if (!prod) continue;
+      if (!prod) continue;   // an item that is not listed yet adds no stock; it is attached when you list it
       const cur = live.get(r.product_id) || { stock: prod.stock_quantity, landed: Number(prod.landed_cost || prod.supplier_cost || 0), supplier: Number(prod.supplier_cost || 0) };
       const share = extra > 0 ? (goods > 0 ? extra * (lineValue(r) / goods) : extra * (r.quantity / units)) : 0;
       const unitLanded = r.unit_cost + share / r.quantity;
@@ -368,9 +375,9 @@ const PurchaseModal: React.FC<{ open: boolean; onClose: () => void; products: Pr
       if (r.variant_id) {
         const { data: fresh } = await supabase.from('product_variants').select('stock_quantity').eq('id', r.variant_id).single();
         await supabase.from('product_variants').update({ stock_quantity: (fresh?.stock_quantity ?? 0) + r.quantity }).eq('id', r.variant_id);
-      } else {
+      } else if (!(prod.variants?.length)) {
         await supabase.from('products').update({ stock_quantity: newStock }).eq('id', r.product_id);
-      }
+      }   // a product with colours but no colour picked: its stock is the sum of its colours, so nothing is added
       await supabase.from('product_costs').upsert({
         product_id: r.product_id,
         supplier_id: supplierId || prod.supplier_id || null,
@@ -393,21 +400,27 @@ const PurchaseModal: React.FC<{ open: boolean; onClose: () => void; products: Pr
           <Field label="Date"><Input type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
         </div>
         <div className="space-y-2 sm:overflow-x-auto"><div className="sm:min-w-[440px] space-y-3 sm:space-y-2">
-          <div className="hidden sm:grid grid-cols-[1fr_90px_110px_36px] gap-2 text-xs font-extrabold uppercase text-ink-400 px-1">
-            <span>Product</span><span>Qty</span><span>Unit Cost</span><span />
+          <div className="hidden sm:grid grid-cols-[1fr_9rem_90px_110px_36px] gap-2 text-xs font-extrabold uppercase text-ink-400 px-1">
+            <span>Product</span><span>Colour (optional)</span><span>Qty</span><span>Unit Cost</span><span />
           </div>
           {rows.map((r, i) => (
-            <div key={i} className="grid grid-cols-2 sm:grid-cols-[1fr_90px_110px_36px] gap-2 rounded-2xl bg-ink-50/60 p-2 sm:bg-transparent sm:p-0">
-              <Select className="col-span-2 sm:col-span-1" aria-label="Product" value={r.product_id} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, product_id: e.target.value, variant_id: '' } : x))}>
-                <option value="">Select…</option>
-                {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </Select>
-              {(products.find(p => p.id === r.product_id)?.variants?.length || 0) > 0 && (
-                <Select className="col-span-2 sm:col-span-1" aria-label="Colour" value={r.variant_id || ''} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, variant_id: e.target.value } : x))}>
-                  <option value="">Colour…</option>
-                  {products.find(p => p.id === r.product_id)!.variants!.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+            <div key={i} className="grid grid-cols-2 sm:grid-cols-[1fr_9rem_90px_110px_36px] gap-2 rounded-2xl bg-ink-50/60 p-2 sm:bg-transparent sm:p-0">
+              <div className="col-span-2 sm:col-span-1 space-y-1.5">
+                <Select aria-label="Product" value={r.product_id} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, product_id: e.target.value, variant_id: '' } : x))}>
+                  <option value="">Select…</option>
+                  <option value={NOT_LISTED}>➕ Not listed yet (type its name)</option>
+                  {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </Select>
-              )}
+                {r.product_id === NOT_LISTED && <Input aria-label="Item name" placeholder="What did you buy? e.g. Sunglasses (Linhai)" value={r.item_name || ''} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, item_name: e.target.value } : x))} />}
+              </div>
+              {r.product_id === NOT_LISTED ? (
+                <Input className="col-span-2 sm:col-span-1" aria-label="Colour (optional)" placeholder="Colour (optional)" value={r.item_colour || ''} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, item_colour: e.target.value } : x))} />
+              ) : (() => { const vs = products.find(p => p.id === r.product_id)?.variants || []; return (
+                <Select className="col-span-2 sm:col-span-1" aria-label="Colour (optional)" disabled={!vs.length} value={r.variant_id || ''} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, variant_id: e.target.value } : x))}>
+                  <option value="">{vs.length ? 'No colour' : r.product_id ? 'No colours set up' : 'Colour (optional)'}</option>
+                  {vs.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                </Select>
+              ); })()}
               <Input type="number" min={1} placeholder="Qty" aria-label="Quantity" value={r.quantity} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, quantity: Number(e.target.value) } : x))} />
               <Input type="number" step="0.01" placeholder="Unit cost" aria-label="Unit cost" value={r.unit_cost} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, unit_cost: Number(e.target.value) } : x))} />
               <button onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Remove row" className="col-span-2 sm:col-span-1 justify-self-end p-2 text-red-400 hover:text-red-600"><TrashIcon /></button>
