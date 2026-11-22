@@ -93,6 +93,9 @@ export const PurchaseEditorModal: React.FC<{
       plan.push({ pid, vid, delta, cur });
     }
 
+    const taking = plan.filter(x => x.delta < 0);
+    if (taking.length && !(await ask({ message: `Saving this takes stock back out: ${taking.map(x => `${prodOf(x.pid)?.name || 'item'} −${-x.delta}`).join(', ')}. Continue?`, danger: true, confirmLabel: 'Save and reduce stock' }))) { setSaving(false); return; }
+
     // 1) the purchase itself
     const { error: pe } = await supabase.from('purchases').update({ reference: ref, supplier_id: supplierId || null, purchase_date: date, notes: notes.trim() || null, total_cost: total, extra_costs: extra }).eq('id', purchase.id);
     if (pe) { setSaving(false); return error(pe.message); }
@@ -161,9 +164,12 @@ export const PurchaseEditorModal: React.FC<{
                 </div>
                 {r.product_id === NOT_LISTED
                   ? <Input className="col-span-2 sm:col-span-1" aria-label="Colour (optional)" placeholder="Colour (optional)" value={r.item_colour || ''} onChange={e => setRow(i, { item_colour: e.target.value })} />
-                  : <Select className="col-span-2 sm:col-span-1" aria-label="Colour (optional)" disabled={!(p?.variants?.length)} value={r.variant_id} onChange={e => setRow(i, { variant_id: e.target.value })}>
-                      <option value="">{p?.variants?.length ? 'No colour' : p ? 'No colours set up' : 'Colour (optional)'}</option>{(p?.variants || []).map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-                    </Select>}
+                  : <div className="col-span-2 sm:col-span-1">
+                      <Select aria-label="Colour (optional)" disabled={!(p?.variants?.length)} value={r.variant_id} onChange={e => setRow(i, { variant_id: e.target.value })}>
+                        <option value="">{p?.variants?.length ? 'No colour' : p ? 'No colours set up' : 'Colour (optional)'}</option>{(p?.variants || []).map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                      </Select>
+                      {(p?.variants?.length || 0) > 0 && !r.variant_id && <p className="mt-1 text-[11px] font-bold text-amber-700">No colour picked: no stock will be added.</p>}
+                    </div>}
                 <Input type="number" min={1} aria-label="Quantity" placeholder="Qty" value={r.quantity} onChange={e => setRow(i, { quantity: e.target.value })} />
                 <Input type="number" step="0.01" aria-label="Unit cost" placeholder="Unit cost" value={r.unit_cost} onChange={e => setRow(i, { unit_cost: e.target.value })} />
                 <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Remove item" className="col-span-2 sm:col-span-1 justify-self-end rounded-full p-2 text-red-500 hover:bg-red-50"><Trash2 size={16} /></button>

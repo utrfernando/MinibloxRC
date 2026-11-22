@@ -416,10 +416,13 @@ const PurchaseModal: React.FC<{ open: boolean; onClose: () => void; products: Pr
               {r.product_id === NOT_LISTED ? (
                 <Input className="col-span-2 sm:col-span-1" aria-label="Colour (optional)" placeholder="Colour (optional)" value={r.item_colour || ''} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, item_colour: e.target.value } : x))} />
               ) : (() => { const vs = products.find(p => p.id === r.product_id)?.variants || []; return (
-                <Select className="col-span-2 sm:col-span-1" aria-label="Colour (optional)" disabled={!vs.length} value={r.variant_id || ''} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, variant_id: e.target.value } : x))}>
-                  <option value="">{vs.length ? 'No colour' : r.product_id ? 'No colours set up' : 'Colour (optional)'}</option>
-                  {vs.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-                </Select>
+                <div className="col-span-2 sm:col-span-1">
+                  <Select aria-label="Colour (optional)" disabled={!vs.length} value={r.variant_id || ''} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, variant_id: e.target.value } : x))}>
+                    <option value="">{vs.length ? 'No colour' : r.product_id ? 'No colours set up' : 'Colour (optional)'}</option>
+                    {vs.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                  </Select>
+                  {vs.length > 0 && !r.variant_id && <p className="mt-1 text-[11px] font-bold text-amber-700">No colour picked: no stock will be added.</p>}
+                </div>
               ); })()}
               <Input type="number" min={1} placeholder="Qty" aria-label="Quantity" value={r.quantity} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, quantity: Number(e.target.value) } : x))} />
               <Input type="number" step="0.01" placeholder="Unit cost" aria-label="Unit cost" value={r.unit_cost} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, unit_cost: Number(e.target.value) } : x))} />

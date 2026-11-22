@@ -101,9 +101,11 @@ const ProductForm: React.FC<Props> = ({ open, onClose, product, onSaved }) => {
     setValue('name', first.item_name);
     setValue('invoice_no', first.purchase?.reference || '');
     setValue('supplier_id', first.purchase?.supplier_id || '');
-    setValue('supplier_cost', Number(first.unit_cost)); setValue('landed_cost', Number(first.unit_cost));
+    const avg = qty > 0 ? g.reduce((a, l) => a + l.quantity * Number(l.unit_cost), 0) / qty : Number(first.unit_cost);
+    const cost = Math.round(avg * 100) / 100;
+    setValue('supplier_cost', cost); setValue('landed_cost', cost);
     setValue('stock_quantity', qty);
-    if (g.every(l => (l.item_colour || '').trim())) setColours(g.map(l => ({ ...newColourRow(), name: l.item_colour!.trim(), stock_quantity: String(l.quantity) })));
+    if (g.some(l => (l.item_colour || '').trim())) setColours(g.map(l => ({ ...newColourRow(), name: (l.item_colour || '').trim() || 'Standard', stock_quantity: String(l.quantity) })));
     else setColours([]);
   };
   useEffect(() => {
@@ -200,8 +202,9 @@ const ProductForm: React.FC<Props> = ({ open, onClose, product, onSaved }) => {
     // attach the purchase lines this product was listed from (before the invoice number is saved, so nothing is linked twice)
     if (!product && groupKey) {
       const { data: vs } = await supabase.from('product_variants').select('id,name').eq('product_id', productId);
-      for (const l of lines.filter(x => groupOf(x) === groupKey)) {
-        const vid = (vs || []).find((v: any) => v.name.trim().toLowerCase() === (l.item_colour || '').trim().toLowerCase())?.id || null;
+      const g2 = lines.filter(x => groupOf(x) === groupKey);
+      for (const l of g2) {
+        const vid = (vs || []).find((v: any) => v.name.trim().toLowerCase() === ((l.item_colour || '').trim() || (g2.some(x => (x.item_colour || '').trim()) ? 'Standard' : '')).toLowerCase())?.id || null;
         await supabase.from('purchase_items').update({ product_id: productId, variant_id: vid, item_name: null, item_colour: null }).eq('id', l.id);
       }
     }
