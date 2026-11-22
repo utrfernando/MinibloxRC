@@ -101,11 +101,6 @@ const Shop: React.FC = () => {
       </div>
 
       <div className="flex gap-8">
-        {/* Desktop sidebar */}
-        <aside className="hidden lg:block w-56 shrink-0">
-          <div className="sticky top-28 rounded-4xl border border-ink-100 bg-white p-5">{filterPanel}</div>
-        </aside>
-
         {/* Mobile filter drawer */}
         {mobileFilters && (
           <div className="fixed inset-0 z-[80] lg:hidden">
@@ -133,13 +128,13 @@ const Shop: React.FC = () => {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
               {Array.from({ length: 9 }).map((_, i) => <ProductCardSkeleton key={i} />)}
             </div>
           ) : products.length === 0 ? (
             q ? <SearchEmpty onReset={clearAll} /> : <EmptyState title="No products here yet" message="Check back soon — we're adding new cute things all the time." />
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
               {products.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
             </div>
           )}
