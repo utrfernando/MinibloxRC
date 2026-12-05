@@ -89,7 +89,11 @@ export const PurchaseEditorModal: React.FC<{
       if (!vid && (prodOf(pid)?.variants?.length || 0) > 0) continue;   // coloured product, no colour picked: its stock is the sum of its colours, so nothing to change
       const q = vid ? await supabase.from('product_variants').select('stock_quantity').eq('id', vid).maybeSingle() : await supabase.from('products').select('stock_quantity').eq('id', pid).maybeSingle();
       const cur = (q.data as any)?.stock_quantity ?? 0;
-      if (cur + delta < 0) { setSaving(false); return error(`Not enough ${prodOf(pid)?.name || 'stock'} left to take ${-delta} off — some has already been sold or adjusted.`); }
+      if (cur + delta < 0) {
+        // either some was sold, or the old quantity was simply wrong: let the owner correct the record and keep stock
+        if (!(await ask({ message: `${prodOf(pid)?.name || 'This item'} has only ${cur} in stock, so ${-delta} cannot be taken off. If the old quantity was just wrong, save the corrected record and leave its stock at ${cur}?`, danger: true, confirmLabel: 'Save, keep stock' }))) { setSaving(false); return; }
+        continue;
+      }
       plan.push({ pid, vid, delta, cur });
     }
 
