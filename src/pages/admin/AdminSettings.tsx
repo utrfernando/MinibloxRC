@@ -13,7 +13,7 @@ import { Input, Textarea, Field } from '../../components/ui/Input';
 import { cn } from '../../lib/utils';
 
 const TABS = [
-  { key: 'checkout', label: 'Checkout & chat' },
+  { key: 'checkout', label: 'Checkout, chat & theme' },
   { key: 'details', label: 'Store details' },
   { key: 'bank', label: 'Payments & bank' },
   { key: 'alerts', label: 'Order alerts' },
@@ -83,6 +83,15 @@ const AdminSettings: React.FC = () => {
                 <span className="block text-xs font-semibold text-ink-500">The chat bubble on the shop that answers delivery, payment and order questions. Messages it collects arrive in Admin &gt; Messages.</span>
               </span>
               <input type="checkbox" className="h-6 w-6 accent-teal-500" checked={store.support_bot_enabled !== false} onChange={e => setStore({ ...store, support_bot_enabled: e.target.checked })} />
+            </label>
+          </div>
+          <div className={`rounded-3xl border-2 p-4 ${store.christmas_theme ? 'border-red-200 bg-red-50' : 'border-ink-100'}`}>
+            <label className="flex items-center justify-between gap-4 cursor-pointer">
+              <span>
+                <span className="block font-extrabold text-ink-900">🎄 Christmas theme</span>
+                <span className="block text-xs font-semibold text-ink-500">Snow, fairy lights, a Santa hat on the logo and Christmas colours on the shop. Turn off to go back to the normal look. Remember to press Save. Visitors may take up to 5 minutes to see the change.</span>
+              </span>
+              <input type="checkbox" className="h-6 w-6 shrink-0 accent-teal-500" checked={store.christmas_theme === true} onChange={e => setStore({ ...store, christmas_theme: e.target.checked })} />
             </label>
           </div>
           {saveStore}

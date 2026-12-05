@@ -116,3 +116,28 @@ body {
   /* footer links: easier to tap */
   footer a { display: inline-block; padding-block: 7px; }
 }
+
+/* Christmas theme: only active while the shop wrapper has .xmas (Admin > Settings) */
+.xmas .announcement-bar { background: #b91c1c; color: #fff; }
+.xmas header { background: rgba(255, 247, 247, 0.94); border-bottom-color: #fecaca; }
+.xmas header nav a.bg-mint-500 { background: #b91c1c; }
+.xmas .site-footer { background: #0f3d2e; }
+.xmas .home-hero { background-image: linear-gradient(135deg, #fecaca, #fef3c7 50%, #bbf7d0); }
+.xmas .home-hero .bg-dots { background-image: radial-gradient(circle, #fff 2px, transparent 2px); opacity: .9; }
+
+@keyframes snow-fall {
+  0% { transform: translate3d(0, -5vh, 0) rotate(0deg); }
+  100% { transform: translate3d(30px, 105vh, 0) rotate(360deg); }
+}
+.snowflake { position: absolute; top: 0; line-height: 1; color: #7cb8f0; animation: snow-fall linear infinite; will-change: transform; }
+
+@keyframes twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+.fairy-bulb { animation: twinkle 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-layer { display: none; }
+  .fairy-bulb { animation: none; }
+}

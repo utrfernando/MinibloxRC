@@ -239,6 +239,7 @@ export type WebsiteSettings = {
     free_delivery_threshold?: number;
     checkout_enabled?: boolean;
     support_bot_enabled?: boolean;
+    christmas_theme?: boolean;
     checkout_message?: string;
     contact_email?: string;
     contact_phone?: string;

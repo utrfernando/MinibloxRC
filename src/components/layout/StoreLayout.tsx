@@ -9,18 +9,20 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { cn } from '../../lib/utils';
+import { FairyLights, SantaHat, Snowfall } from '../christmas/Christmas';
 
 // ------------------------------------------------------------------
 // Announcement bar
 // ------------------------------------------------------------------
 const AnnouncementBar: React.FC = () => {
-  const { settings, freeDeliveryThreshold, deliveryFee, currencySymbol } = useSettings();
+  const { settings, freeDeliveryThreshold, deliveryFee, currencySymbol, christmasTheme } = useSettings();
   const msg = `Free delivery on orders over ${currencySymbol} ${freeDeliveryThreshold.toLocaleString()} · Otherwise just ${currencySymbol} ${deliveryFee}`;
   return (
-    <div className="bg-ink-900 text-cream-100 text-xs sm:text-sm font-semibold overflow-hidden">
+    <div className="announcement-bar bg-ink-900 text-cream-100 text-xs sm:text-sm font-semibold overflow-hidden">
       <div className="animate-marquee whitespace-nowrap py-2 flex gap-12">
         {[0, 1].map(i => (
           <span key={i} className="flex gap-12">
+            {christmasTheme && <><span>🎄 Merry Christmas &amp; Happy New Year!</span><span>✦</span></>}
             <span>{msg}</span><span>✦</span><span>{settings.store?.tagline}</span><span>✦</span>
             <span>New arrivals every week — follow us for cute surprises!</span><span>✦</span>
           </span>
@@ -36,7 +38,7 @@ const AnnouncementBar: React.FC = () => {
 const Header: React.FC = () => {
   const { user, signOut, isAdmin } = useAuth();
   const { count } = useCart();
-  const { storeName, tagline, settings } = useSettings();
+  const { storeName, tagline, settings, christmasTheme } = useSettings();
   const [categories, setCategories] = useState<Category[]>([]);
   const [query, setQuery] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -92,7 +94,8 @@ const Header: React.FC = () => {
             <Menu size={24} />
           </button>
 
-          <Link to="/" className="flex items-center gap-2 shrink-0">
+          <Link to="/" className="relative flex items-center gap-2 shrink-0">
+            {christmasTheme && <SantaHat />}
             {logo ? (
               <img src={logo} alt={storeName} className="h-9 w-auto" />
             ) : (
@@ -187,6 +190,8 @@ const Header: React.FC = () => {
         </nav>
       </div>
 
+      {christmasTheme && <FairyLights />}
+
       {/* Mobile drawer */}
       {createPortal(
       <AnimatePresence>
@@ -253,7 +258,7 @@ const Footer: React.FC = () => {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-auto bg-ink-900 text-cream-100">
+    <footer className="site-footer mt-auto bg-ink-900 text-cream-100">
       <div className="max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
         <div>
           <div className="flex items-center gap-2 mb-3">
@@ -322,9 +327,10 @@ const Footer: React.FC = () => {
 const SupportBot = React.lazy(() => import('../SupportBot'));
 
 const StoreLayout: React.FC = () => {
-  const { supportBotEnabled } = useSettings();
+  const { supportBotEnabled, christmasTheme } = useSettings();
   return (
-  <div className="flex flex-col min-h-screen bg-cream-50">
+  <div className={cn('flex flex-col min-h-screen bg-cream-50', christmasTheme && 'xmas')}>
+    {christmasTheme && <Snowfall />}
     <AnnouncementBar />
     <Header />
     <main className="flex-1">

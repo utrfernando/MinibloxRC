@@ -16,6 +16,7 @@ interface SettingsContextType {
   freeDeliveryThreshold: number;
   checkoutEnabled: boolean;
   supportBotEnabled: boolean;
+  christmasTheme: boolean;
   checkoutMessage: string;
   refresh: () => Promise<void>;
 }
@@ -112,6 +113,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     freeDeliveryThreshold: Number(store.free_delivery_threshold ?? 1500),
     checkoutEnabled: store.checkout_enabled !== false,
     supportBotEnabled: store.support_bot_enabled !== false,
+    christmasTheme: store.christmas_theme === true,
     checkoutMessage: store.checkout_message || 'Checkout is temporarily paused. Please check back soon.',
     refresh,
   };

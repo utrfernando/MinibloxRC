@@ -10,6 +10,7 @@ import { useProducts, useCategories, useBanners, useHomepageSections } from '../
 import { supabase, isSupabaseConfigured, type Banner } from '../lib/supabase';
 import { useToast } from '../contexts/ToastContext';
 import ProductCard from '../components/ProductCard';
+import { ChristmasBanner } from '../components/christmas/Christmas';
 import { ProductCardSkeleton } from '../components/ui/Feedback';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -75,7 +76,7 @@ const Hero: React.FC<{ banners: Banner[] }> = ({ banners }) => {
 
   // Default hero when no banners configured
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-mint-400 via-mint-300 to-sunshine-200">
+    <section className="home-hero relative overflow-hidden bg-gradient-to-br from-mint-400 via-mint-300 to-sunshine-200">
       <div className="absolute inset-0 bg-dots opacity-30" />
       <div className="max-w-7xl mx-auto px-4 py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center relative">
         <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6 }}>
@@ -141,7 +142,7 @@ const TESTIMONIALS = [
 
 // ------------------------------------------------------------------
 const Home: React.FC = () => {
-  const { sectionVisible, storeName } = useSettings();
+  const { sectionVisible, storeName, christmasTheme } = useSettings();
   const dbSections = useHomepageSections();
   const { categories } = useCategories();
   const heroBanners = useBanners('home_hero');
@@ -174,6 +175,7 @@ const Home: React.FC = () => {
 
   return (
     <div>
+      {christmasTheme && <ChristmasBanner />}
       {secVisible('hero') && <Hero banners={heroBanners} />}
 
       {/* Shop by Category */}
