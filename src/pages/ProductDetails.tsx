@@ -13,6 +13,7 @@ import { ProductImage, Skeleton, EmptyState } from '../components/ui/Feedback';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { ShareButton } from '../components/ShareButton';
+import { ProductReviews } from '../components/reviews/ProductReviews';
 import { cn } from '../lib/utils';
 
 const ProductDetails: React.FC = () => {
@@ -184,6 +185,8 @@ const ProductDetails: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <ProductReviews productId={product.id} />
 
       {/* Related */}
       {related.length > 0 && (

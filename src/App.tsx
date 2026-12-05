@@ -44,6 +44,7 @@ const AdminPromotions = lazy(() => import('./pages/admin/AdminPromotions'));
 const AdminMessages = lazy(() => import('./pages/admin/AdminMessages'));
 const AdminWebsite = lazy(() => import('./pages/admin/AdminWebsite'));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
+const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'));
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 const AdminFinance = lazy(() => import('./pages/admin/AdminFinance'));
 const AdminSuppliers = lazy(() => import('./pages/admin/AdminSuppliers'));
@@ -81,6 +82,7 @@ const AdminSection: React.FC = () => {
     case 'discounts': return <AdminDiscounts />;
     case 'promotions': return <AdminPromotions />;
     case 'messages': return <AdminMessages />;
+    case 'reviews': return <AdminReviews />;
     case 'website': return <AdminWebsite />;
     case 'settings': return <AdminSettings />;
     case '': return <AdminOverview />;

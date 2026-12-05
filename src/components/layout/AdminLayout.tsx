@@ -5,7 +5,7 @@ import { QuickAdd } from '../admin/QuickAdd';
 import {
   LayoutDashboard, Package, FolderTree, Boxes, ShoppingCart, Users,
   TicketPercent, Image as ImageIcon, Globe, Settings, MessageSquare,
-  Blocks, ArrowLeft, Menu, Wallet, ShieldCheck, Truck,
+  Blocks, ArrowLeft, Menu, Wallet, ShieldCheck, Truck, Star,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -14,7 +14,7 @@ import { useSettings } from '../../contexts/SettingsContext';
 const SECTION_TITLES: Record<string, string> = {
   '': 'Overview', products: 'Products', categories: 'Categories', inventory: 'Inventory & Purchases', suppliers: 'Suppliers',
   orders: 'Orders', discounts: 'Discount Codes', promotions: 'Promotions', finance: 'Finance', users: 'Users & Access',
-  customers: 'Customers', messages: 'Messages', website: 'Website', settings: 'Store Settings',
+  customers: 'Customers', messages: 'Messages', reviews: 'Reviews', website: 'Website', settings: 'Store Settings',
 };
 const SUB_TITLES: Record<string, Record<string, string>> = {
   finance: { expenses: 'Expenses', partners: 'Partners & fund', suppliers: 'Supplier payments', shipments: 'Shipments', profit: 'Profit reports', records: 'Records & backup' },
@@ -50,6 +50,7 @@ const NAV_GROUPS = [
     { to: '/admin/users', label: 'Users & Access', icon: ShieldCheck },
     { to: '/admin/customers', label: 'Customers', icon: Users },
     { to: '/admin/messages', label: 'Messages', icon: MessageSquare },
+    { to: '/admin/reviews', label: 'Reviews', icon: Star },
   ] },
   { title: 'Store', items: [
     { to: '/admin/website', label: 'Website', icon: Globe },

@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ProductImage, Skeleton } from '../../components/ui/Feedback';
 import { primaryImage } from '../../components/ProductCard';
 import { Badge } from '../../components/ui/Badge';
+import { OrderReviews } from '../../components/reviews/OrderReviews';
 import { formatDate } from '../../lib/supabase';
 
 const STEPS: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered'];
@@ -87,6 +88,7 @@ const OrderDetail: React.FC = () => {
               ))}
             </div>
           </section>
+          <OrderReviews order={order} />
         </div>
 
         <div className="space-y-6">
