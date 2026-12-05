@@ -1,6 +1,12 @@
 {
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "miniblox-psi.vercel.app" }],
+      "destination": "https://www.minibloxrc.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "miniblox-psi.vercel.app" }],
       "destination": "https://www.minibloxrc.com/:path*",
