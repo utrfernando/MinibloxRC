@@ -41,7 +41,7 @@ const ProductCard: React.FC<{ product: Product; index?: number }> = ({ product, 
     >
       <Link to={`/product/${product.id}`} className="product-image-container aspect-square block">
         <ProductImage src={primaryImage(product)} alt={product.name} iconClassName="w-20 h-20" className="!object-contain bg-white" />
-        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col gap-1 sm:gap-1.5">
+        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col items-start gap-1 leading-tight">
           {product.is_new && <span className="rounded-full bg-lavender-500 text-white text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-0.5 sm:py-1">NEW</span>}
           {product.is_best_seller && <span className="rounded-full bg-sunshine-400 text-ink-900 text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 flex items-center gap-1"><Star size={10} fill="currentColor" />BEST SELLER</span>}
           {discountPct > 0 && <span className="rounded-full bg-peach-500 text-white text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-0.5 sm:py-1">-{discountPct}%</span>}
