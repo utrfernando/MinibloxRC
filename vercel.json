@@ -1,5 +1,13 @@
 {
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "miniblox-psi.vercel.app" }],
+      "destination": "https://www.minibloxrc.com/:path*",
+      "permanent": true
+    }
+  ],
+  "rewrites":[{ "source": "/((?!api/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",
