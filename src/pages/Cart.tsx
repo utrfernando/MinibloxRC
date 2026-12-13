@@ -15,15 +15,20 @@ import { Badge } from '../components/ui/Badge';
 export const useCartTotals = (items: { product: any; quantity: number }[], discount?: DiscountCode | null) => {
   const { deliveryFee, freeDeliveryThreshold, currency } = useSettings();
   const subtotal = items.reduce((s, i) => s + effectivePrice(i.product) * i.quantity, 0);
+  // The code's minimum is checked again every time the cart changes, the same way place_order does,
+  // so the cart and checkout never show a discount the order won't actually get.
+  const minOrder = Number(discount?.min_order_amount ?? 0);
+  const discountEligible = !!discount && subtotal >= minOrder;
+  const discountShortfall = discount && !discountEligible ? minOrder - subtotal : 0;
   let discountAmt = 0;
-  if (discount) {
+  if (discount && discountEligible) {
     discountAmt = discount.discount_type === 'percent'
-      ? subtotal * discount.discount_value / 100
+      ? Math.round(subtotal * discount.discount_value) / 100
       : Math.min(discount.discount_value, subtotal);
   }
   const afterDiscount = subtotal - discountAmt;
   const delivery = afterDiscount >= freeDeliveryThreshold || afterDiscount === 0 ? 0 : deliveryFee;
-  return { subtotal, discountAmt, delivery, total: afterDiscount + delivery, currency };
+  return { subtotal, discountAmt, discountEligible, discountShortfall, delivery, total: afterDiscount + delivery, currency };
 };
 
 const Cart: React.FC = () => {
@@ -122,7 +127,7 @@ const Cart: React.FC = () => {
 
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-ink-600"><span>Subtotal</span><span className="font-bold">{formatCurrency(totals.subtotal, currency)}</span></div>
-              {discount && <div className="flex justify-between text-mint-600"><span className="flex items-center gap-1"><TicketPercent size={14} /> {discount.code}</span><span className="font-bold">−{formatCurrency(totals.discountAmt, currency)}</span></div>}
+              {discount && totals.discountEligible && <div className="flex justify-between text-mint-600"><span className="flex items-center gap-1"><TicketPercent size={14} /> {discount.code}</span><span className="font-bold">−{formatCurrency(totals.discountAmt, currency)}</span></div>}
               <div className="flex justify-between text-ink-600"><span>Delivery</span><span className="font-bold">{totals.delivery === 0 ? <span className="text-mint-600">FREE</span> : formatCurrency(totals.delivery, currency)}</span></div>
               <div className="border-t border-dashed border-ink-200 pt-3 flex justify-between text-base"><span className="font-extrabold text-ink-900">Total</span><span className="font-extrabold text-ink-900 text-lg">{formatCurrency(totals.total, currency)}</span></div>
             </div>
@@ -137,9 +142,14 @@ const Cart: React.FC = () => {
               </div>
             ) : (
               <div className="flex items-center justify-between rounded-2xl bg-mint-50 px-4 py-2.5">
-                <Badge color="mint"><TicketPercent size={12} /> {discount.code} applied</Badge>
+                <Badge color="mint"><TicketPercent size={12} /> {discount.code} {totals.discountEligible ? 'applied' : 'on hold'}</Badge>
                 <button onClick={() => { setDiscount(null); setCode(''); sessionStorage.removeItem('miniblox_discount'); }} className="text-xs font-bold text-red-500 hover:underline">Remove</button>
               </div>
+            )}
+            {discount && !totals.discountEligible && (
+              <p className="text-xs font-semibold text-amber-600">
+                Add {formatCurrency(totals.discountShortfall, currency)} more to use {discount.code} (minimum order {formatCurrency(Number(discount.min_order_amount), currency)}).
+              </p>
             )}
 
             {!checkoutEnabled && <p className="rounded-2xl bg-red-50 px-4 py-2.5 text-sm font-bold text-red-600">{checkoutMessage}</p>}

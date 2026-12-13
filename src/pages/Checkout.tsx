@@ -108,7 +108,7 @@ const Checkout: React.FC = () => {
           ...data,
           items: payload,
           payment_method: paymentMethod,
-          discount_code_id: discount?.id ?? null,
+          discount_code_id: totals.discountEligible ? discount?.id ?? null : null,
         },
       });
       if (rpcErr) throw rpcErr;
@@ -209,7 +209,8 @@ const Checkout: React.FC = () => {
             </div>
             <div className="border-t border-dashed border-ink-200 pt-3 space-y-1.5 text-sm">
               <div className="flex justify-between text-ink-600"><span>Subtotal</span><span className="font-bold">{formatCurrency(totals.subtotal, currency)}</span></div>
-              {discount && <div className="flex justify-between text-mint-600"><span>Discount ({discount.code})</span><span className="font-bold">−{formatCurrency(totals.discountAmt, currency)}</span></div>}
+              {discount && totals.discountEligible && <div className="flex justify-between text-mint-600"><span>Discount ({discount.code})</span><span className="font-bold">−{formatCurrency(totals.discountAmt, currency)}</span></div>}
+              {discount && !totals.discountEligible && <p className="text-xs font-semibold text-amber-600">{discount.code} needs an order of {formatCurrency(Number(discount.min_order_amount), currency)} or more, so it isn't applied.</p>}
               <div className="flex justify-between text-ink-600"><span>Delivery</span><span className="font-bold">{totals.delivery === 0 ? 'FREE' : formatCurrency(totals.delivery, currency)}</span></div>
               <div className="flex justify-between pt-2 border-t border-ink-100"><span className="font-extrabold text-ink-900">Total</span><span className="font-extrabold text-ink-900 text-lg">{formatCurrency(totals.total, currency)}</span></div>
             </div>
