@@ -27,7 +27,8 @@ export const useCartTotals = (items: { product: any; quantity: number }[], disco
       : Math.min(discount.discount_value, subtotal);
   }
   const afterDiscount = subtotal - discountAmt;
-  const delivery = afterDiscount >= freeDeliveryThreshold || afterDiscount === 0 ? 0 : deliveryFee;
+  // Free delivery goes by the basket before the discount, as in place_order, so a code never adds a delivery fee.
+  const delivery = subtotal >= freeDeliveryThreshold || subtotal === 0 ? 0 : deliveryFee;
   return { subtotal, discountAmt, discountEligible, discountShortfall, delivery, total: afterDiscount + delivery, currency };
 };
 
